@@ -1,0 +1,7 @@
+google-cloud-bigquery
+google-genai
+fastapi
+uvicorn
+fastmcp==3.3.1
+python-dotenv
+mcp

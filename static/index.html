@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RACE_AI — Live Formula E Agent</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;
+  --surface:#13131a;
+  --surface2:#1c1c26;
+  --border:#2a2a3a;
+  --text:#e8e8f0;
+  --muted:#6b6b85;
+  --accent:#e8c547;
+  --teal:#4ecdc4;
+  --green:#2ed573;
+  --red:#ff4757;
+  --purple:#a78bfa;
+}
+body{background:var(--bg);color:var(--text);font-family:'Courier New',monospace;font-size:14px;height:100vh;overflow:hidden}
+.app{display:grid;grid-template-rows:48px 1fr;height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{font-size:15px;font-weight:700;letter-spacing:0.12em;color:var(--accent)}
+.live-pill{display:flex;align-items:center;gap:5px;background:rgba(255,71,87,0.15);border:1px solid rgba(255,71,87,0.3);border-radius:3px;padding:3px 9px;font-size:11px;color:var(--red);letter-spacing:0.08em}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.2}}
+.race-info{font-size:13px;color:var(--muted)}
+.race-info span{color:var(--text)}
+.topbar-right{display:flex;gap:6px}
+.tag{font-size:11px;padding:3px 8px;border-radius:2px;letter-spacing:0.06em;border:1px solid}
+.tag-pub{color:var(--teal);border-color:rgba(78,205,196,0.3);background:rgba(78,205,196,0.08)}
+.tag-bq{color:#378add;border-color:rgba(55,138,221,0.3);background:rgba(55,138,221,0.08)}
+.tag-ai{color:var(--purple);border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.08)}
+.main{display:grid;grid-template-columns:1fr 360px;overflow:hidden}
+.left-panel{display:grid;grid-template-rows:1fr 1fr;overflow:hidden;border-right:1px solid var(--border)}
+.section-label{padding:9px 16px;font-size:10px;letter-spacing:0.12em;color:var(--muted);border-bottom:1px solid var(--border);text-transform:uppercase}
+.panel-inner{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+.panel-inner+.panel-inner{border-top:1px solid var(--border)}
+.scrollable{overflow-y:auto}
+.driver-row{display:grid;grid-template-columns:32px 1fr 100px 64px 76px;align-items:center;padding:10px 16px;border-bottom:1px solid rgba(42,42,58,0.5);transition:background 0.15s}
+.driver-row:hover{background:var(--surface)}
+.pos{font-size:13px;color:var(--muted);font-weight:700}
+.pos.p1{color:var(--accent)}
+.driver-info{display:flex;flex-direction:column;gap:3px}
+.driver-name{font-size:14px;font-weight:700;letter-spacing:0.04em}
+.team-name{font-size:11px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase}
+.lap-time{font-size:13px;color:var(--teal);text-align:right}
+.gap-col{font-size:12px;color:var(--muted);text-align:right}
+.energy-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.e-bar{width:60px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden}
+.e-fill{height:100%;border-radius:2px;transition:width 0.5s}
+.e-pct{font-size:11px;color:var(--muted)}
+.event-row{display:flex;align-items:flex-start;gap:10px;padding:8px 16px;border-bottom:1px solid rgba(42,42,58,0.3)}
+.ev-time{font-size:11px;color:var(--muted);min-width:38px;margin-top:1px}
+.ev-tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:2px;min-width:38px;text-align:center;letter-spacing:0.06em;margin-top:1px}
+.ev-lap{background:rgba(46,213,115,0.15);color:var(--green);border:1px solid rgba(46,213,115,0.2)}
+.ev-pos{background:rgba(167,139,250,0.15);color:var(--purple);border:1px solid rgba(167,139,250,0.2)}
+.ev-nrg{background:rgba(232,197,71,0.15);color:var(--accent);border:1px solid rgba(232,197,71,0.2)}
+.ev-inc{background:rgba(255,71,87,0.15);color:var(--red);border:1px solid rgba(255,71,87,0.2)}
+.ev-text{font-size:13px;color:var(--text);line-height:1.5}
+.chat-panel{display:flex;flex-direction:column;overflow:hidden;background:var(--surface)}
+.chat-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{display:flex;flex-direction:column;gap:3px}
+.msg-user{align-items:flex-end}
+.msg-ai{align-items:flex-start}
+.bubble{max-width:300px;padding:9px 13px;font-size:13px;line-height:1.6;border-radius:4px}
+.bubble-user{background:rgba(232,197,71,0.12);border:1px solid rgba(232,197,71,0.2);color:var(--text)}
+.bubble-ai{background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+.tool-call{font-size:11px;color:var(--purple);display:flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid rgba(167,139,250,0.2);border-radius:3px;width:fit-content;background:rgba(167,139,250,0.06)}
+.thinking{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding:6px 11px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;width:fit-content}
+.dot-flash span{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--muted);margin:0 1px;animation:blink 1.2s infinite}
+.dot-flash span:nth-child(2){animation-delay:0.2s}
+.dot-flash span:nth-child(3){animation-delay:0.4s}
+@keyframes blink{0%,80%,100%{opacity:0.2}40%{opacity:1}}
+.suggestions{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 8px}
+.sugg{font-size:11px;padding:4px 10px;border-radius:2px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'Courier New',monospace;letter-spacing:0.03em;transition:all 0.15s}
+.sugg:hover{border-color:var(--accent);color:var(--accent)}
+.chat-input-row{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--border)}
+.chat-input{flex:1;font-size:13px;padding:7px 11px;border:1px solid var(--border);border-radius:3px;background:var(--surface2);color:var(--text);font-family:'Courier New',monospace;outline:none}
+.chat-input:focus{border-color:rgba(232,197,71,0.4)}
+.chat-input::placeholder{color:var(--muted)}
+.send-btn{padding:7px 12px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'Courier New',monospace;font-size:14px;transition:all 0.15s}
+.send-btn:hover{border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="brand">RACE_AI</span>
+      <div class="live-pill"><div class="live-dot"></div>LIVE</div>
+      <span class="race-info">CAPE TOWN E-PRIX &nbsp;·&nbsp; LAP <span id="lapNum">—</span></span>
+    </div>
+    <div class="topbar-right">
+      <span class="tag tag-pub">PUB/SUB</span>
+      <span class="tag tag-bq">BIGQUERY</span>
+      <span class="tag tag-ai">AI AGENT</span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="left-panel">
+      <div class="panel-inner">
+        <div class="section-label">Leaderboard</div>
+        <div class="scrollable" id="leaderboard"></div>
+      </div>
+      <div class="panel-inner">
+        <div class="section-label">Live event stream</div>
+        <div class="scrollable" id="eventStream"></div>
+      </div>
+    </div>
+
+    <div class="chat-panel">
+      <div class="section-label">AI agent</div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="suggestions">
+        <button class="sugg" onclick="sendMessage('Who is currently leading?')">Who is leading?</button>
+        <button class="sugg" onclick="sendMessage('Which driver has the lowest energy?')">Lowest energy?</button>
+        <button class="sugg" onclick="sendMessage('Give me the full race summary')">Race summary</button>
+        <button class="sugg" onclick="sendMessage('What is Vergne\\'s current status?')">Vergne status</button>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chatInput" placeholder="> ask about the race..." />
+        <button class="send-btn" id="sendBtn">↵</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function eColor(pct){
+  if(pct>65)return'#2ed573';
+  if(pct>45)return'#e8c547';
+  return'#ff4757';
+}
+
+function msToTime(ms){
+  const mins=Math.floor(ms/60000);
+  const secs=((ms%60000)/1000).toFixed(3);
+  return `${mins}:${secs.padStart(6,'0')}`;
+}
+
+async function fetchLeaderboard(){
+  try{
+    const res=await fetch('/leaderboard');
+    const drivers=await res.json();
+    if(!drivers.length)return;
+    document.getElementById('lapNum').textContent=drivers[0].lap;
+    document.getElementById('leaderboard').innerHTML=drivers.map((d,i)=>`
+      <div class="driver-row">
+        <div class="pos${i===0?' p1':''}">${i+1}</div>
+        <div class="driver-info">
+          <span class="driver-name">${d.driver.toUpperCase()}</span>
+          <span class="team-name">${d.team}</span>
+        </div>
+        <div class="lap-time">${msToTime(d.lap_time_ms)}</div>
+        <div class="gap-col">${i===0?'—':''}</div>
+        <div class="energy-cell">
+          <div class="e-bar"><div class="e-fill" style="width:${d.energy_pct}%;background:${eColor(d.energy_pct)}"></div></div>
+          <span class="e-pct">${d.energy_pct}%</span>
+        </div>
+      </div>
+    `).join('');
+  }catch(e){console.error('Leaderboard error:',e);}
+}
+
+async function fetchEvents(){
+  try{
+    const res=await fetch('/events');
+    const events=await res.json();
+    if(!events||!events.length)return;
+    document.getElementById('eventStream').innerHTML=events.map(e=>{
+      const tag=e.tag||'LAP';
+      const cls=tag==='NRG'?'ev-nrg':tag==='POS'?'ev-pos':tag==='INC'?'ev-inc':'ev-lap';
+      const time=e.timestamp?new Date(e.timestamp).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'--:--';
+      return `
+        <div class="event-row">
+          <span class="ev-time">${time}</span>
+          <span class="ev-tag ${cls}">${tag}</span>
+          <span class="ev-text">${e.text}</span>
+        </div>`;
+    }).join('');
+  }catch(e){console.error('Events error:',e);}
+}
+
+function addMessage(role,text){
+  const el=document.getElementById('chatMessages');
+  const div=document.createElement('div');
+  div.className=`msg msg-${role==='user'?'user':'ai'}`;
+  if(role==='tool'){
+    div.innerHTML=`<div class="tool-call">⚙ ${text}</div>`;
+  } else if(role==='thinking'){
+    div.id='thinkingBubble';
+    div.innerHTML=`<div class="thinking"><div class="dot-flash"><span></span><span></span><span></span></div>querying bigquery…</div>`;
+  } else {
+    div.innerHTML=`<div class="bubble bubble-${role}">${text}</div>`;
+  }
+  el.appendChild(div);
+  el.scrollTop=el.scrollHeight;
+}
+
+let busy=false;
+async function sendMessage(text){
+  if(busy||!text.trim())return;
+  busy=true;
+  const input=document.getElementById('chatInput');
+  input.value='';
+  addMessage('user',text);
+  addMessage('thinking','');
+  try{
+    const res=await fetch('/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:text})
+    });
+    const data=await res.json();
+    document.getElementById('thinkingBubble')?.remove();
+    addMessage('ai', data.reply || 'No response from agent. Please try again.');
+  }catch(e){
+    document.getElementById('thinkingBubble')?.remove();
+    addMessage('ai','Error connecting to agent.');
+  }
+  busy=false;
+}
+
+document.getElementById('sendBtn').onclick=()=>{
+  const v=document.getElementById('chatInput').value.trim();
+  if(v)sendMessage(v);
+};
+document.getElementById('chatInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=e.target.value.trim();if(v)sendMessage(v);}
+});
+
+fetchLeaderboard();
+fetchEvents();
+setInterval(fetchLeaderboard,3000);
+setInterval(fetchEvents,3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements/requirements-subscriber.txt requirements-subscriber.txt
+RUN pip install --no-cache-dir -r requirements-subscriber.txt
+
+COPY pipeline/ ./pipeline/
+
+CMD ["python", "-m", "pipeline.subscriber"]

@@ -1,0 +1,7 @@
+dns_fix.py
+test.py
+pipeline/subscriber_test.py
+.env
+venv/
+__pycache__/
+notes.md
